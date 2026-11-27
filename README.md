@@ -1,2 +1,2 @@
 # QubitDrop
-Gra QuibitDrop z Hackaton Qiskit Fall Fest 2026
+Gra QubitDrop z Hackaton Qiskit Fall Fest 2026
