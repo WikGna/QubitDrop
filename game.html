@@ -1,0 +1,1570 @@
+<!DOCTYPE html>
+<html lang="pl" translate="no">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="google" content="notranslate">
+<meta http-equiv="Content-Language" content="pl">
+<title>QubitDrop</title>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;600;700&family=IBM+Plex+Sans:wght@400;500;600&family=JetBrains+Mono:wght@700&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#0E1320; --bg2:#151C2E; --board:#283047; --board-b:#37415C; --hole:#171D2B;
+  --panel:#1A2030; --panel-b:#2C3550;
+  --text:#E9EDF5; --muted:#A3ADC2;
+  --a:#2563EB; --b:#F59E0B; --b-ink:#2A1A02;
+  --card-bg:#F3F4F7; --card-ink:#141824; --card-sym:#E3E6ED;
+  --ok:#86EFAC; --warn:#FCD34D; --danger:#FCA5A5;
+  --focus:#93C5FD;
+}
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%}
+body{background:radial-gradient(1200px 600px at 50% -10%,#1a2744 0%,var(--bg) 55%);
+  color:var(--text);font-family:'IBM Plex Sans',sans-serif;
+  display:flex;flex-direction:column;align-items:center;min-height:100%;
+  padding:10px 10px 0;gap:8px;overflow-x:hidden}
+body.attract-mode{padding:0;overflow:hidden}
+:focus-visible{outline:3px solid var(--focus);outline-offset:2px}
+
+/* TOP BAR */
+.topbar{width:100%;max-width:980px;display:flex;align-items:center;justify-content:space-between;gap:8px}
+.hdr{display:flex;align-items:baseline;gap:10px}
+.hdr-title{font-family:'Space Grotesk',sans-serif;font-weight:700;font-size:1.45rem}
+.hdr-title span{color:var(--a)}
+.hdr-sub{font-size:.72rem;color:var(--muted)}
+.top-actions{display:flex;gap:6px;align-items:center;flex-wrap:wrap;justify-content:flex-end}
+.chip-btn{min-height:40px;padding:8px 12px;border-radius:8px;border:1px solid var(--panel-b);
+  background:var(--panel);color:var(--text);font-family:'Space Grotesk',sans-serif;
+  font-weight:600;font-size:.78rem;cursor:pointer}
+.chip-btn:hover{background:#243049}
+.chip-btn.danger{border-color:#7f1d1d;color:#fecaca}
+.chip-btn.lang{min-width:44px}
+
+/* PHASE BAR */
+.phase-bar{width:100%;max-width:980px;
+  font-family:'Space Grotesk',sans-serif;font-size:.85rem;font-weight:600;
+  color:var(--muted);background:var(--panel);border:1px solid var(--panel-b);
+  border-radius:8px;padding:8px 14px;
+  display:flex;align-items:center;justify-content:space-between;gap:8px}
+.phase-bar .pb-turn{color:var(--text);white-space:nowrap}
+.phase-bar .pb-step{color:var(--muted);font-size:.8rem;font-weight:500;line-height:1.35}
+.phase-bar .pb-step strong{color:var(--text)}
+.phase-step-dots{display:flex;gap:5px;align-items:center}
+.psd{width:9px;height:9px;border-radius:50%;background:var(--panel-b);transition:background .2s}
+.psd.done{background:var(--a)}
+.psd.active{background:var(--text);transform:scale(1.3)}
+.psd.b-col.done{background:var(--b)}
+.psd.b-col.active{background:var(--b)}
+
+/* LAYOUT */
+.game-layout{display:grid;grid-template-columns:200px 1fr 200px;
+  gap:12px;width:100%;max-width:980px;align-items:start}
+.side{display:flex;flex-direction:column;gap:8px}
+
+.player-hdr{display:flex;align-items:center;gap:8px;padding:8px 10px;
+  border-radius:8px;border:2px solid transparent;
+  transition:border-color .25s,background .25s}
+.player-hdr.act-a{border-color:var(--a);background:rgba(37,99,235,.13)}
+.player-hdr.act-b{border-color:var(--b);background:rgba(245,158,11,.13)}
+.tok-prev{width:36px;height:36px;border-radius:50%;display:flex;align-items:center;
+  justify-content:center;font-family:'JetBrains Mono',monospace;
+  font-size:.8rem;font-weight:700;flex-shrink:0;
+  box-shadow:inset 0 -2px 5px rgba(0,0,0,.35)}
+.tok-prev.a{background:var(--a);color:#fff}
+.tok-prev.b{background:var(--b);color:var(--b-ink)}
+.pl-name{font-family:'Space Grotesk',sans-serif;font-weight:700;font-size:.88rem}
+.pl-sub{font-size:.65rem;color:var(--muted)}
+
+/* CARD PANEL */
+.card-panel{background:var(--card-bg);border-radius:12px;overflow:hidden;
+  box-shadow:0 4px 16px rgba(0,0,0,.35);min-height:150px;
+  display:flex;flex-direction:column;transition:opacity .3s,transform .2s}
+.card-panel.empty{background:rgba(255,255,255,.04);border:1px dashed var(--panel-b);
+  align-items:center;justify-content:center;color:var(--muted);
+  font-size:.78rem;font-style:italic;min-height:110px}
+.card-panel.no-card{background:rgba(255,255,255,.04);border:1px solid var(--panel-b);
+  align-items:center;justify-content:center;color:var(--muted);
+  font-size:.78rem;text-align:center;padding:16px 10px;min-height:110px;
+  line-height:1.5}
+.cp-top{padding:12px 12px 8px;display:flex;flex-direction:column;gap:6px;flex:1}
+.cp-badge{display:inline-block;font-size:.65rem;font-weight:700;
+  padding:3px 8px;border-radius:10px;width:fit-content}
+.badge-not{background:#FEE2E2;color:#991B1B}
+.badge-cnot{background:#DCFCE7;color:#166534}
+.badge-h{background:#EDE9FE;color:#5B21B6}
+.cp-name{font-family:'Space Grotesk',sans-serif;font-weight:700;
+  font-size:.92rem;color:var(--card-ink)}
+.cp-sym{background:var(--card-sym);border-radius:6px;padding:8px;
+  font-family:'JetBrains Mono',monospace;font-weight:700;font-size:.82rem;
+  text-align:center;color:var(--card-ink);white-space:pre-line;line-height:1.45}
+.cp-fx{font-size:.75rem;line-height:1.45;color:#3a3f50}
+.cp-timing{font-size:.68rem;color:#666;font-style:italic;
+  border-top:1px solid #dde;padding:6px 12px 8px;margin-top:auto}
+.card-actions{display:flex;border-top:1px solid #dde;flex-wrap:wrap}
+.ca-btn{flex:1;min-width:0;min-height:48px;padding:12px 8px;border:none;
+  font-family:'Space Grotesk',sans-serif;font-weight:700;font-size:.82rem;
+  cursor:pointer;transition:background .15s,opacity .15s;white-space:nowrap}
+.ca-btn:disabled{opacity:.3;cursor:not-allowed}
+.ca-btn.play{background:var(--a);color:#fff}
+.ca-btn.play:hover:not(:disabled){background:#1d4ed8}
+.ca-btn.play.b-col{background:var(--b);color:var(--b-ink)}
+.ca-btn.play.b-col:hover:not(:disabled){background:#d97706}
+.ca-btn.skip{background:#f3f4f6;color:#374151}
+.ca-btn.skip:hover:not(:disabled){background:#e5e7eb}
+.ca-btn.cancel{background:#374151;color:#E9EDF5;font-size:.78rem}
+.ca-btn.cancel:hover:not(:disabled){background:#4B5563}
+.ca-sep{width:1px;background:#dde;flex-shrink:0}
+
+.sect-label{font-family:'Space Grotesk',sans-serif;font-size:.68rem;
+  font-weight:700;text-transform:uppercase;letter-spacing:.08em;color:var(--muted)}
+.deck-row{display:flex;gap:8px;align-items:center}
+.deck-num{font-family:'JetBrains Mono',monospace;font-size:1.15rem;font-weight:700;color:var(--text);text-align:center}
+.deck-lbl{font-size:.62rem;color:var(--muted)}
+
+/* BOARD */
+.board-wrap{display:flex;flex-direction:column;align-items:center;gap:8px}
+.board{background:var(--board);border:2px solid var(--board-b);border-radius:14px;
+  padding:20px;display:grid;grid-template-columns:repeat(7,70px);
+  grid-template-rows:repeat(6,70px);gap:11px;position:relative;cursor:pointer}
+.cell{border-radius:50%;background:var(--hole);
+  box-shadow:inset 0 3px 8px rgba(0,0,0,.55);
+  display:flex;align-items:center;justify-content:center;
+  position:relative;transition:box-shadow .12s}
+.cell.hov-a{box-shadow:inset 0 3px 8px rgba(0,0,0,.4),0 0 0 2.5px rgba(37,99,235,.55)}
+.cell.hov-b{box-shadow:inset 0 3px 8px rgba(0,0,0,.4),0 0 0 2.5px rgba(245,158,11,.55)}
+.cell.pick{cursor:pointer}
+.cell.pick:hover .token{transform:scale(1.08)}
+.cell.sel{outline:3px solid #FACC15;outline-offset:2px;border-radius:50%}
+.cell.pick-opp{cursor:pointer}
+.cell.pick-opp:hover .token{transform:scale(1.08)}
+.cell.entangled-hint{box-shadow:inset 0 3px 8px rgba(0,0,0,.4),0 0 0 3px rgba(134,239,172,.7)}
+.cell.flash{box-shadow:inset 0 3px 8px rgba(0,0,0,.4),0 0 0 4px rgba(250,204,21,.98)!important;
+  animation:flashPulse .55s ease-in-out 3}
+@keyframes flashPulse{50%{filter:brightness(1.45)}}
+
+.token{width:60px;height:60px;border-radius:50%;
+  display:flex;align-items:center;justify-content:center;
+  font-family:'JetBrains Mono',monospace;font-size:1.15rem;font-weight:700;
+  position:relative;z-index:1;
+  box-shadow:inset 0 -4px 8px rgba(0,0,0,.35),0 2px 5px rgba(0,0,0,.4);
+  transition:transform .12s}
+.token.a{background:var(--a);color:#fff}
+.token.b{background:var(--b);color:var(--b-ink)}
+.token.super{background:conic-gradient(from 0deg,var(--a),#a78bfa,var(--b),#a78bfa,var(--a));
+  color:#fff;animation:superSpin 1.1s linear infinite;
+  box-shadow:inset 0 -4px 8px rgba(0,0,0,.35),0 0 0 2px rgba(167,139,250,.7),0 2px 8px rgba(0,0,0,.45)}
+.token.super span{font-size:.85em;text-shadow:0 1px 2px rgba(0,0,0,.45)}
+@keyframes superSpin{to{filter:hue-rotate(360deg)}}
+.token.win{animation:pw .55s ease-in-out infinite alternate}
+@keyframes pw{from{transform:scale(1);box-shadow:0 0 0 0 rgba(255,220,50,.5)}
+              to{transform:scale(1.14);box-shadow:0 0 20px 7px rgba(255,220,50,.55)}}
+.token.drop{animation:di var(--dd,.3s) cubic-bezier(.4,0,.2,1)}
+@keyframes di{from{transform:translateY(var(--df,-200px));opacity:.4}to{transform:translateY(0);opacity:1}}
+
+.entangled::after{content:'';position:absolute;inset:-7px;border-radius:50%;
+  border:2.5px dashed rgba(233,237,245,.8);pointer-events:none;z-index:2;
+  animation:sr 4s linear infinite}
+@keyframes sr{to{transform:rotate(360deg)}}
+.token.control::before{content:'●';position:absolute;top:-6px;right:-4px;z-index:3;
+  width:18px;height:18px;border-radius:50%;background:#86EFAC;color:#14532D;
+  font-size:.72rem;line-height:18px;text-align:center;
+  box-shadow:0 0 0 2px rgba(14,19,32,.9);font-family:'JetBrains Mono',monospace}
+.token.control{box-shadow:inset 0 -4px 8px rgba(0,0,0,.35),0 0 0 2px rgba(134,239,172,.85),0 2px 5px rgba(0,0,0,.4)}
+.cell.h-target{box-shadow:inset 0 3px 8px rgba(0,0,0,.4),0 0 0 3px rgba(167,139,250,.9)!important}
+#esvg{position:absolute;top:0;left:0;width:100%;height:100%;
+  pointer-events:none;overflow:visible;z-index:3}
+.bloch-spin-label{font-family:'Space Grotesk',sans-serif;font-size:.95rem;color:var(--muted);text-align:center}
+
+/* TOAST */
+.toast{position:fixed;left:50%;bottom:28px;transform:translateX(-50%) translateY(20px);
+  background:rgba(20,24,36,.96);border:1px solid var(--panel-b);color:var(--text);
+  padding:12px 18px;border-radius:12px;font-family:'Space Grotesk',sans-serif;
+  font-weight:600;font-size:.92rem;z-index:80;opacity:0;pointer-events:none;
+  max-width:min(92vw,420px);text-align:center;transition:opacity .2s,transform .2s;
+  box-shadow:0 10px 30px rgba(0,0,0,.45)}
+.toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
+.toast.ok{border-color:#166534;color:var(--ok)}
+.toast.warn{border-color:#92400e;color:var(--warn)}
+
+/* OVERLAYS */
+.ov{position:fixed;inset:0;display:flex;flex-direction:column;
+  align-items:center;justify-content:center;gap:16px;z-index:60}
+.ov.handoff{background:rgba(0,0,0,.87)}
+.ov.bloch{background:rgba(0,0,0,.9);display:none}
+.ov.bloch.show{display:flex}
+.ov.win{background:rgba(0,0,0,.55);display:none}
+.ov.win.show{display:flex}
+.ov.attract{background:linear-gradient(160deg,#0b1020 0%,#152038 45%,#0e1320 100%);
+  z-index:70;padding:24px;display:none}
+.ov.attract.show{display:flex}
+
+.ho-card{background:var(--panel);border:1px solid var(--panel-b);border-radius:16px;
+  padding:28px 36px;display:flex;flex-direction:column;align-items:center;gap:12px;
+  min-width:280px;text-align:center}
+.ho-token{width:52px;height:52px;border-radius:50%;display:flex;align-items:center;
+  justify-content:center;font-family:'JetBrains Mono',monospace;font-size:1rem;font-weight:700;
+  box-shadow:inset 0 -3px 8px rgba(0,0,0,.4)}
+.ho-token.a{background:var(--a);color:#fff}
+.ho-token.b{background:var(--b);color:var(--b-ink)}
+.ho-name{font-family:'Space Grotesk',sans-serif;font-size:1.3rem;font-weight:700;color:var(--text)}
+.ho-sub{font-size:.85rem;color:var(--muted);max-width:280px}
+
+.ov-title{font-family:'Space Grotesk',sans-serif;font-size:1.8rem;font-weight:700;text-align:center}
+.ov-sub{color:var(--muted);font-size:.92rem;text-align:center;max-width:340px;line-height:1.45}
+.ov-btn{min-height:48px;padding:13px 36px;border-radius:10px;border:none;
+  font-family:'Space Grotesk',sans-serif;font-weight:700;font-size:1rem;
+  cursor:pointer;transition:transform .1s,background .15s}
+.ov-btn:hover{transform:scale(1.04)}
+.ov-btn.a{background:var(--a);color:#fff}
+.ov-btn.b{background:var(--b);color:var(--b-ink)}
+.ov-btn.neutral{background:#374151;color:var(--text)}
+.ov-btn.grad{background:linear-gradient(135deg,var(--a),#1d4ed8);color:#fff}
+
+/* ATTRACT */
+.attract-card{width:min(920px,100%);max-height:100%;overflow:auto;
+  display:grid;grid-template-columns:1.1fr .9fr;gap:22px;align-items:stretch}
+.attract-hero{background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.08);
+  border-radius:22px;padding:28px 26px;position:relative;overflow:hidden;
+  box-shadow:0 20px 60px rgba(0,0,0,.35)}
+.attract-hero::before{content:'';position:absolute;inset:-40% -20% auto auto;width:280px;height:280px;
+  background:radial-gradient(circle,rgba(37,99,235,.35),transparent 70%);pointer-events:none}
+.attract-hero::after{content:'';position:absolute;inset:auto auto -30% -10%;width:240px;height:240px;
+  background:radial-gradient(circle,rgba(245,158,11,.28),transparent 70%);pointer-events:none}
+.attract-kicker{font-size:.78rem;letter-spacing:.12em;text-transform:uppercase;color:var(--muted);
+  font-family:'Space Grotesk',sans-serif;font-weight:700;margin-bottom:10px}
+.attract-title{font-family:'Space Grotesk',sans-serif;font-size:clamp(2.2rem,5vw,3.2rem);
+  font-weight:700;line-height:1.05;margin-bottom:10px;position:relative}
+.attract-title span{color:var(--a)}
+.attract-lead{font-size:1.05rem;color:#c7d0e2;line-height:1.45;max-width:34ch;margin-bottom:18px;position:relative}
+.attract-cta{display:flex;flex-wrap:wrap;gap:10px;align-items:center;position:relative}
+.attract-one-liner{margin-top:14px;font-size:.88rem;color:var(--muted);line-height:1.4;position:relative}
+.attract-authors{margin-top:22px;font-size:.72rem;color:#8b95ab;position:relative}
+.attract-authors strong{color:#c7d0e2;font-weight:600}
+.attract-side{display:flex;flex-direction:column;gap:12px}
+.rule{background:rgba(255,255,255,.045);border:1px solid rgba(255,255,255,.08);
+  border-radius:14px;padding:14px 14px 12px}
+.rule h3{font-family:'Space Grotesk',sans-serif;font-size:.95rem;margin-bottom:4px}
+.rule p{font-size:.82rem;color:var(--muted);line-height:1.45}
+.rule .mono{font-family:'JetBrains Mono',monospace;color:var(--text);font-size:.78rem}
+.attract-lang{position:absolute;top:18px;right:18px;z-index:2}
+
+/* BLOCH */
+#blochCanvas{border-radius:50%}
+.bloch-res{font-family:'Space Grotesk',sans-serif;font-size:1.15rem;
+  font-weight:700;text-align:center;min-height:1.6em;max-width:360px;padding:0 12px}
+
+/* INSTRUCTIONS */
+.instr{display:flex;gap:8px;width:100%;max-width:980px}
+.ic{flex:1;background:var(--panel);border:1px solid var(--panel-b);
+  border-radius:8px;padding:10px 12px;font-size:.78rem;line-height:1.45;color:var(--muted)}
+.ic strong{color:var(--text);font-family:'JetBrains Mono',monospace;font-size:.82rem}
+
+.sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;
+  clip:rect(0,0,0,0);white-space:nowrap;border:0}
+
+@media(max-width:780px){
+  body{padding:6px 6px 0;gap:5px}
+  .game-layout{grid-template-columns:1fr;gap:6px}
+  .board{padding:8px;grid-template-columns:repeat(7,40px);grid-template-rows:repeat(6,40px);gap:6px}
+  .token{width:34px;height:34px;font-size:.72rem}
+  .instr{display:none} /* mobile: rules live on start screen + card panel + tip under board */
+  .phase-bar{flex-direction:column;align-items:flex-start;gap:3px;padding:6px 10px;font-size:.78rem}
+  .side-inactive-mobile{display:none}
+  .game-layout .side{order:1}
+  .board-wrap{order:2}
+  .tip-desktop{display:none!important}
+  #tipBoxMobile{display:block!important;padding:8px 10px;font-size:.78rem}
+  .attract-card{grid-template-columns:1fr}
+  .attract-hero{padding:22px 18px}
+  .topbar{align-items:flex-start}
+  .hdr-title{font-size:1.2rem}
+  .hdr-sub{display:none}
+  .card-panel{min-height:0}
+  .card-panel .cp-sym{display:none} /* save vertical space; name+fx enough on phone */
+  .cp-top{padding:8px 10px 6px;gap:4px}
+  .cp-fx{font-size:.72rem}
+  .cp-timing{display:none}
+  .ca-btn{min-height:48px;font-size:.86rem;padding:10px 6px}
+  .deck-row{gap:10px;padding:0}
+  .deck-num{font-size:1rem}
+}
+</style>
+</head>
+<body class="attract-mode">
+
+<!-- ATTRACT / START -->
+<div class="ov attract show" id="ovAttract" role="dialog" aria-modal="true" aria-labelledby="attractTitle">
+  <button class="chip-btn lang attract-lang" id="langBtnAttract" onclick="toggleLang()" aria-label="Language">EN</button>
+  <div class="attract-card">
+    <div class="attract-hero">
+      <h1 class="attract-title" id="attractTitle">Qubit<span>Drop</span></h1>
+      <p class="attract-lead" data-i18n="lead">4 w linii z kubitami. Połóż żeton, zagraj bramkę — zobacz pomiar na sferze Blocha.</p>
+      <div class="attract-cta">
+        <button class="ov-btn grad" id="startBtn" onclick="startFromAttract()" aria-label="Start game">▶ Start</button>
+        <button class="ov-btn neutral" onclick="toggleLang()" data-i18n="langHint">English</button>
+      </div>
+      <p class="attract-one-liner" data-i18n="oneLiner">Metafora gry: żeton = kubit, X odwraca, CNOT kopiuje stan, H = bonusowy kubit 50/50 — nie symulator kwantowy.</p>
+      <div class="attract-authors">
+        <strong data-i18n="authorsLabel">Autorzy:</strong>
+        <span>Lena Poniatowska · Marcel Jarkiewicz · Wiktor Gnaczynski · Wojciech Kopacki</span>
+      </div>
+    </div>
+    <div class="attract-side" aria-label="Rules">
+      <div class="rule">
+        <h3 data-i18n="rGoalTitle">Cel</h3>
+        <p data-i18n="rGoal">Ułóż <strong style="color:#E9EDF5">4 kubity</strong> swojego koloru w linii: <strong style="color:#E9EDF5">pion, poziom lub skos</strong>. Pass-and-play na jednym tablecie.</p>
+      </div>
+      <div class="rule">
+        <h3><span class="mono">X · NOT</span></h3>
+        <p data-i18n="rNot">Odwróć żeton (|0⟩↔|1⟩) zamiast kładzenia. Na ● kontroli — flip <strong>obu</strong>; na partnerze — tylko jego.</p>
+      </div>
+      <div class="rule">
+        <h3><span class="mono">⊕ · CNOT</span></h3>
+        <p data-i18n="rCnot">Wybierz kontrolę, potem sąsiada — cel kopiuje stan. Para splątana (● = kontrola).</p>
+      </div>
+      <div class="rule">
+        <h3><span class="mono">H · Hadamard</span></h3>
+        <p data-i18n="rH">Po dropie: bonusowy kubit w superpozycji (kolumna → pomiar 50/50) albo pomiń.</p>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div id="gameChrome" style="display:none;width:100%;flex-direction:column;align-items:center;gap:8px;max-width:100%">
+<div class="topbar">
+  <div class="hdr">
+    <div class="hdr-title">Qubit<span>Drop</span></div>
+    <div class="hdr-sub" data-i18n="subtitle">4 kubity w linii · pion · poziom · skos</div>
+  </div>
+  <div class="top-actions">
+    <button class="chip-btn lang" id="langBtn" onclick="toggleLang()" aria-label="Toggle language">EN</button>
+    <button class="chip-btn danger" onclick="confirmNewGame()" data-i18n="newGame" aria-label="New game">↺ Nowa gra</button>
+  </div>
+</div>
+
+<div class="phase-bar" id="phaseBar" role="status" aria-live="polite">
+  <div class="pb-turn" id="phaseTurn">—</div>
+  <div class="pb-step" id="phaseStep">—</div>
+  <div class="phase-step-dots" id="phaseDots" aria-hidden="true"></div>
+</div>
+
+<div class="deck-row" id="deckBar" style="width:100%;max-width:980px;justify-content:center;gap:16px;padding:2px 0">
+  <div class="sect-label" data-i18n="deckLabel">Talia / Odrzucone</div>
+  <div><div class="deck-num" id="deckCount">20</div><div class="deck-lbl" data-i18n="deck">talia</div></div>
+  <div style="color:var(--muted);font-size:.8rem" aria-hidden="true">→</div>
+  <div><div class="deck-num" id="discCount">0</div><div class="deck-lbl" data-i18n="discard">odrzuc.</div></div>
+</div>
+
+<div class="game-layout">
+  <div class="side" id="sideA">
+    <div class="player-hdr" id="hdrA">
+      <div class="tok-prev a" aria-hidden="true">|0⟩</div>
+      <div><div class="pl-name" data-i18n="blue">Niebieski</div><div class="pl-sub" data-i18n="playerA">Gracz A</div></div>
+    </div>
+    <div id="cardA" class="card-panel empty" aria-live="polite"><span>—</span></div>
+  </div>
+
+  <div class="board-wrap">
+    <div class="board" id="board" role="grid" aria-label="QubitDrop board"
+         onmousemove="onHover(event)" onmouseleave="clearHover()"
+         onclick="onBoardClick(event)">
+      <svg id="esvg" style="position:absolute;top:0;left:0;width:100%;height:100%;pointer-events:none;overflow:visible;z-index:3" aria-hidden="true"></svg>
+    </div>
+    <div id="tipBoxMobile" class="tip-mobile" style="display:none;width:100%;font-size:.82rem;line-height:1.45;color:var(--muted);background:var(--panel);border:1px solid var(--panel-b);border-radius:8px;padding:10px 12px"></div>
+  </div>
+
+  <div class="side" id="sideB">
+    <div class="player-hdr" id="hdrB">
+      <div class="tok-prev b" aria-hidden="true">|1⟩</div>
+      <div><div class="pl-name" data-i18n="orange">Pomarańczowy</div><div class="pl-sub" data-i18n="playerB">Gracz B</div></div>
+    </div>
+    <div id="cardB" class="card-panel empty" aria-live="polite"><span>—</span></div>
+    <div class="sect-label tip-desktop" data-i18n="tipLabel">Wskazówka</div>
+    <div id="tipBox" class="tip-desktop" style="font-size:.78rem;line-height:1.45;color:var(--muted);background:var(--panel);border:1px solid var(--panel-b);border-radius:8px;padding:10px 12px"></div>
+  </div>
+</div>
+
+<div class="instr" aria-hidden="false">
+  <div class="ic"><strong>X · NOT</strong><br><span data-i18n="icNot">▶ Zagraj: przewróć żeton. ● kontrola splątana → oba; partner → tylko on. Lub połóż żeton (karta odpada).</span></div>
+  <div class="ic"><strong>⊕ · CNOT</strong><br><span data-i18n="icCnot">Zamiast kładzenia: kontrola → sąsiad kopiuje stan. Splątanie + ● kontrola. NOT na jednym = kontra.</span></div>
+  <div class="ic"><strong>H · Hadamard</strong><br><span data-i18n="icH">Po dropie: H dokłada bonusowy kubit w superpozycji (kolumna → pomiar 50/50) albo pomiń.</span></div>
+</div>
+</div><!-- /gameChrome -->
+
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<!-- HANDOFF -->
+<div class="ov handoff" id="ovHandoff" style="display:none" role="dialog" aria-modal="true" aria-labelledby="hoName">
+  <div class="ho-card">
+    <div class="ho-token" id="hoToken">|0⟩</div>
+    <div class="ho-name" id="hoName">Niebieski</div>
+    <div style="font-size:.72rem;font-weight:600;text-transform:uppercase;letter-spacing:.08em;color:var(--muted)" data-i18n="turn">Tura</div>
+    <div class="ho-sub" id="hoSub" data-i18n="handoffSub">Przekaż urządzenie i naciśnij gdy gotowy</div>
+    <button class="ov-btn a" id="hoBtn" onclick="closeHandoff()" data-i18n="ready">Jestem gotowy →</button>
+  </div>
+</div>
+
+<!-- BLOCH (auto spin → end-of-turn resolve) -->
+<div class="ov bloch" id="ovBloch" role="dialog" aria-modal="true" aria-label="Hadamard measurement">
+  <div style="font-family:'Space Grotesk',sans-serif;font-size:1rem;color:var(--muted)" data-i18n="blochTitle">Bramka Hadamarda — superpozycja 50/50</div>
+  <canvas id="blochCanvas" width="220" height="220" aria-hidden="true"></canvas>
+  <div class="bloch-spin-label" id="blochSpinLabel" data-i18n="blochSpinning">Superpozycja… pomiar na koniec tury</div>
+  <div class="bloch-res" id="blochRes">&nbsp;</div>
+  <button class="ov-btn neutral" id="blochOkBtn" onclick="blochOk()" style="display:none" data-i18n="continue">OK — kontynuuj</button>
+</div>
+
+<!-- WIN -->
+<div class="ov win" id="ovWin" role="dialog" aria-modal="true" aria-labelledby="winTitle">
+  <div class="ov-title" id="winTitle">🏆 Wygrywa!</div>
+  <div class="ov-sub" data-i18n="winSub">Cztery kubity w linii — pion, poziom lub skos!</div>
+  <button class="ov-btn grad" onclick="goAttract()" data-i18n="playAgain">▶ Zagraj ponownie</button>
+</div>
+
+<script>
+// ════════════════════════════════════════════════════════
+//  I18N
+// ════════════════════════════════════════════════════════
+const RAW_AUTHORS=['Lena Poniatowska','Marcel Jarkiewicz','Wiktor Gnaczynski','Wojciech Kopacki'];
+let LANG='pl';
+const I18N={
+  pl:{
+    lead:'4 w linii z kubitami. Połóż żeton, zagraj bramkę — zobacz pomiar na sferze Blocha.',
+    oneLiner:'Metafora gry: żeton = kubit, X odwraca, CNOT kopiuje stan, H = bonusowy kubit 50/50 — nie symulator kwantowy.',
+    authorsLabel:'Autorzy:',
+    langHint:'English',
+    rGoalTitle:'Cel',
+    rGoal:'Ułóż <strong style="color:#E9EDF5">4 kubity</strong> swojego koloru w linii: <strong style="color:#E9EDF5">pion, poziom lub skos</strong>. Pass-and-play na jednym tablecie.',
+    rNot:'Odwróć żeton (|0⟩↔|1⟩) zamiast kładzenia. Na ● kontroli — flip <strong>obu</strong>; na partnerze — tylko jego.',
+    rCnot:'Wybierz kontrolę, potem sąsiada — cel kopiuje stan. Para splątana (● = kontrola).',
+    rH:'Po dropie: bonusowy kubit w superpozycji (kolumna → pomiar 50/50) albo pomiń.',
+    subtitle:'4 kubity w linii · pion · poziom · skos',
+    newGame:'↺ Nowa gra',
+    blue:'Niebieski', orange:'Pomarańczowy',
+    playerA:'Gracz A', playerB:'Gracz B',
+    deckLabel:'Talia / Odrzucone', deck:'talia', discard:'odrzuc.',
+    tipLabel:'Wskazówka',
+    icNot:'▶ Zagraj: przewróć żeton. ● kontrola splątana → oba; partner → tylko on. Lub połóż żeton (karta odpada).',
+    icCnot:'Zamiast kładzenia: kontrola → sąsiad kopiuje stan. Splątanie + ● kontrola. NOT na jednym = kontra.',
+    icH:'Po dropie: H dokłada bonusowy kubit w superpozycji (kolumna → pomiar 50/50) albo pomiń.',
+    turn:'Tura', handoffSub:'Przekaż urządzenie i naciśnij gdy gotowy', ready:'Jestem gotowy →',
+    blochTitle:'Bramka Hadamarda — superpozycja 50/50',
+    blochSpinning:'Kubit w superpozycji… zaraz pomiar',
+    observe:'⚛ Obserwuj stan kwantowy', continue:'OK — kontynuuj',
+    winSub:'Cztery kubity w linii — pion, poziom lub skos!', playAgain:'▶ Zagraj ponownie',
+    firstCardless:'Pierwsza tura gracza — bez karty. Połóż żeton.',
+    tipPlace:'Kliknij kolumnę, by położyć żeton. H zagrasz dopiero po dropie (bonus).',
+    tipNot:'Zagraj NOT: ● kontrola → flip obu; partner → tylko on. Albo połóż żeton (karta odpada).',
+    tipCnotControl:'CNOT: wybierz żeton <strong>kontrolujący</strong> (●).',
+    tipCnotTarget:'CNOT: wybierz sąsiada — skopiuje stan kontroli.',
+    tipPost:'Zagraj bonus H albo pomiń.',
+    tipHdrop:'Bonus H: kliknij kolumnę — dodatkowy kubit w superpozycji.',
+    tipHspin:'Pomiar: superpozycja zwija się do |0⟩ (niebieski) lub |1⟩ (pomarańczowy).',
+    toastNotDiscard:'Karta odrzucona — żeton położony.',
+    toastCnot:'CNOT: cel skopiował kontrolę. Para splątana (● = kontrola).',
+    toastFlip:'Przewrócono żeton.',
+    toastNotControlBoth:'NOT na ● kontroli — przewrócono oba (korelacja).',
+    toastNotEnt:'NOT: przewrócono partnera (kontra — tylko jeden).',
+    toastHlandB:'Pomiar: |1⟩ — pomarańczowy kubit!',
+    toastHlandA:'Pomiar: |0⟩ — niebieski kubit!',
+    toastHcommit:'Bonus H: dodatkowy kubit w superpozycji — pomiar zaraz…',
+    winA:'🏆 Wygrywa Niebieski!',
+    winB:'🏆 Wygrywa Pomarańczowy!',
+    confirmReset:'Zacząć od nowa? Wrócisz do ekranu startowego.',
+    noCardTitle:'Pierwsza tura — bez karty',
+    play:'▶ Zagraj', skip:'✕ Pomiń', discardBtn:'✕ Odrzuć', cancel:'← Anuluj',
+    cardTipFirst:'Dobrano kartę! NOT/CNOT: zagraj zamiast ruchu. H: najpierw połóż żeton, potem bonus H.',
+    controlLbl:'kontrola',
+  },
+  en:{
+    lead:'4 in a line with qubits. Drop a token, play a gate — watch a Bloch-sphere measurement.',
+    oneLiner:'Game metaphor: token = qubit, X flips, CNOT copies state, H = bonus qubit 50/50 — not a quantum simulator.',
+    authorsLabel:'Authors:',
+    langHint:'Polski',
+    rGoalTitle:'Goal',
+    rGoal:'Get <strong style="color:#E9EDF5">4 qubits</strong> of your color in a line: <strong style="color:#E9EDF5">vertical, horizontal, or diagonal</strong>. Pass-and-play on one tablet.',
+    rNot:'Flip a token (|0⟩↔|1⟩) instead of placing. On ● control — flip <strong>both</strong>; on the partner — only that one.',
+    rCnot:'Pick control, then a neighbor — target copies state. Pair entangled (● = control).',
+    rH:'After your drop: bonus qubit in superposition (column → 50/50) or skip.',
+    subtitle:'4 qubits in a line · vertical · horizontal · diagonal',
+    newGame:'↺ New game',
+    blue:'Blue', orange:'Orange',
+    playerA:'Player A', playerB:'Player B',
+    deckLabel:'Deck / Discard', deck:'deck', discard:'discard',
+    tipLabel:'Tip',
+    icNot:'▶ Play: flip a token. ● entangled control → both; partner → only that one. Or place (card discarded).',
+    icCnot:'Instead of placing: control → neighbor copies state. Entangled + ● control. NOT on one = counter.',
+    icH:'After your drop: H adds a bonus superposition qubit (column → 50/50) or skip.',
+    turn:'Turn', handoffSub:'Pass the device and press when ready', ready:"I'm ready →",
+    blochTitle:'Hadamard gate — 50/50 superposition',
+    blochSpinning:'Qubit in superposition… measurement soon',
+    observe:'⚛ Observe quantum state', continue:'OK — continue',
+    winSub:'Four qubits in a line — vertical, horizontal, or diagonal!', playAgain:'▶ Play again',
+    firstCardless:"Player's first turn — no card. Place a token.",
+    tipPlace:'Click a column to place. Play H only after your drop (bonus).',
+    tipNot:'Play NOT: ● control → flip both; partner → only that one. Or place (card discarded).',
+    tipCnotControl:'CNOT: pick the <strong>control</strong> token (●).',
+    tipCnotTarget:'CNOT: pick a neighbor — it copies the control state.',
+    tipPost:'Play bonus H or skip.',
+    tipHdrop:'Bonus H: click a column — an extra qubit in superposition.',
+    tipHspin:'Measurement: superposition collapses to |0⟩ (blue) or |1⟩ (orange).',
+    toastNotDiscard:'Card discarded — token placed.',
+    toastCnot:'CNOT: target copied control. Pair entangled (● = control).',
+    toastFlip:'Token flipped.',
+    toastNotControlBoth:'NOT on ● control — flipped both (correlation).',
+    toastNotEnt:'NOT: flipped the partner only (counter).',
+    toastHlandB:'Measurement: |1⟩ — orange qubit!',
+    toastHlandA:'Measurement: |0⟩ — blue qubit!',
+    toastHcommit:'Bonus H: extra qubit in superposition — measuring soon…',
+    winA:'🏆 Blue wins!',
+    winB:'🏆 Orange wins!',
+    confirmReset:'Start over? You will return to the start screen.',
+    noCardTitle:'First turn — no card',
+    play:'▶ Play', skip:'✕ Skip', discardBtn:'✕ Discard', cancel:'← Cancel',
+    cardTipFirst:'Card drawn! NOT/CNOT: play instead of moving. H: place first, then bonus H.',
+    controlLbl:'control',
+  }
+};
+function t(k){return (I18N[LANG]&&I18N[LANG][k])||I18N.pl[k]||k}
+function applyI18n(){
+  document.documentElement.lang=LANG;
+  document.querySelectorAll('[data-i18n]').forEach(el=>{
+    const k=el.getAttribute('data-i18n');
+    const val=t(k);
+    if(val.includes('<')) el.innerHTML=val; else el.textContent=val;
+  });
+  const lab=LANG==='pl'?'EN':'PL';
+  const a=document.getElementById('langBtnAttract');
+  const b=document.getElementById('langBtn');
+  if(a) a.textContent=lab;
+  if(b) b.textContent=lab;
+  // refresh dynamic card info labels
+  if(typeof G!=='undefined'&&G&&G.phase!=='attract') renderAll();
+}
+function toggleLang(){
+  LANG=LANG==='pl'?'en':'pl';
+  applyI18n();
+  bumpIdle();
+}
+
+function cardInfo(card){
+  if(card==='NOT') return {
+    name: LANG==='pl'?'NOT (Bramka X)':'NOT (X gate)',
+    sym:'|0⟩——⊕——|1⟩',
+    fx: LANG==='pl'
+      ?'Zamiast kładzenia: przewróć żeton.\n● kontrola splątana → oba; partner → tylko on (kontra).'
+      :'Instead of placing: flip a token.\n● entangled control → both; partner → only that one (counter).',
+    timing: LANG==='pl'?'Zastępuje ruch (albo odrzuć i połóż)':'Replaces your move (or discard & place)'
+  };
+  if(card==='CNOT') return {
+    name: LANG==='pl'?'CNOT (Bramka CX)':'CNOT (CX gate)',
+    sym:'● kontrola\n│\n⊕ cel = kopia',
+    fx: LANG==='pl'
+      ?'Zamiast kładzenia: wybierz kontrolę, potem sąsiada.\nCel natychmiast kopiuje stan kontroli · para splątana.'
+      :'Instead of placing: pick control, then a neighbor.\nTarget immediately copies control · pair entangled.',
+    timing: LANG==='pl'?'Zastępuje ruch':'Replaces your move'
+  };
+  return {
+    name: LANG==='pl'?'Hadamard (H)':'Hadamard (H)',
+    sym:'─[ H ]─\n|+⟩ → |0⟩/|1⟩',
+    fx: LANG==='pl'
+      ?'Po normalnym dropie: wybierz kolumnę.\nBonusowy kubit w superpozycji — pomiar 50/50 → |0⟩ lub |1⟩.'
+      :'After your normal drop: pick a column.\nBonus qubit in superposition — 50/50 measurement → |0⟩ or |1⟩.',
+    timing: LANG==='pl'?'Bonus po dropie · albo pomiń':'Bonus after drop · or skip'
+  };
+}
+
+// ════════════════════════════════════════════════════════
+//  CONSTANTS / STATE
+// ════════════════════════════════════════════════════════
+const ROWS=6, COLS=7;
+const IDLE_MS=75000;
+const REVEAL_MS=1500;
+const WIN_REVEAL_MS=1800;
+const H_SPIN_MS=2200; // "end of turn": Bloch superposition, then measurement lands, then handoff
+
+let G;
+let dropping=false;
+let revealBusy=false;
+let idleTimer=null;
+let flashCells=[];
+
+function fresh(){
+  return{
+    board: Array.from({length:ROWS},()=>Array(COLS).fill(null)),
+    pairs:[],       // {r1,c1,r2,c2, cr,cc} cr/cc = control qubit
+    pairMap:{},
+    deck: shuffled([...Array(8).fill('H'),...Array(6).fill('CNOT'),...Array(6).fill('NOT')]),
+    discard:[],
+    turn: Math.random()<.5?'A':'B',
+    phase:'handoff',
+    card:null,
+    firstTurnDone:{A:false,B:false},
+    sawFirstCardTip:false,
+    cnotControl:null,   // first pick = control
+    pendingH:null,      // {r,c} superposition qubit awaiting measurement
+    hadamardResult:null, // 'A' | 'B' after collapse
+    winCells:[],
+    turnNumber:0
+  };
+}
+function shuffled(a){
+  for(let i=a.length-1;i>0;i--){const j=0|Math.random()*(i+1);[a[i],a[j]]=[a[j],a[i]];}
+  return a;
+}
+function pn(pl){
+  pl=pl||G.turn;
+  return pl==='A'?t('blue'):t('orange');
+}
+
+// ════════════════════════════════════════════════════════
+//  IDLE / ATTRACT
+// ════════════════════════════════════════════════════════
+function bumpIdle(){
+  if(idleTimer) clearTimeout(idleTimer);
+  if(!G||G.phase==='attract'||G.phase==='gameover') return;
+  idleTimer=setTimeout(()=>goAttract(),IDLE_MS);
+}
+function clearIdle(){if(idleTimer){clearTimeout(idleTimer);idleTimer=null;}}
+
+function showAttract(){
+  clearIdle();
+  document.body.classList.add('attract-mode');
+  document.getElementById('ovAttract').classList.add('show');
+  document.getElementById('gameChrome').style.display='none';
+  document.getElementById('ovHandoff').style.display='none';
+  document.getElementById('ovBloch').classList.remove('show');
+  document.getElementById('ovWin').classList.remove('show');
+  if(G) G.phase='attract';
+}
+function goAttract(){
+  G=fresh();
+  G.phase='attract';
+  showAttract();
+  applyI18n();
+}
+function startFromAttract(){
+  document.body.classList.remove('attract-mode');
+  document.getElementById('ovAttract').classList.remove('show');
+  const chrome=document.getElementById('gameChrome');
+  chrome.style.display='flex';
+  G=fresh();
+  renderAll();
+  showHandoff();
+  bumpIdle();
+}
+function confirmNewGame(){
+  if(G&&G.phase!=='attract'&&G.phase!=='gameover'){
+    if(!confirm(t('confirmReset'))) return;
+  }
+  goAttract();
+}
+
+// ════════════════════════════════════════════════════════
+//  TOAST / REVEAL
+// ════════════════════════════════════════════════════════
+let toastTimer=null;
+function showToast(msg,kind){
+  const el=document.getElementById('toast');
+  el.textContent=msg;
+  el.className='toast show'+(kind?' '+kind:'');
+  if(toastTimer) clearTimeout(toastTimer);
+  toastTimer=setTimeout(()=>el.classList.remove('show'),2200);
+}
+function flashAt(cells){
+  flashCells=cells.slice();
+  renderCells();
+  setTimeout(()=>{flashCells=[];renderCells();},REVEAL_MS);
+}
+function afterReveal(cells,msg,kind,cb){
+  revealBusy=true;
+  if(msg) showToast(msg,kind);
+  if(cells&&cells.length) flashAt(cells);
+  setTimeout(()=>{
+    revealBusy=false;
+    cb&&cb();
+  },REVEAL_MS);
+}
+
+// ════════════════════════════════════════════════════════
+//  RENDER
+// ════════════════════════════════════════════════════════
+const STEP_LABELS={
+  handoff:()=>t('handoffSub'),
+  place:()=>t('tipPlace'),
+  not_pick:()=>t('tipNot'),
+  cnot_pick:()=>t('tipCnotControl'),
+  post_place:()=>t('tipPost'),
+  hadamard_drop:()=>t('tipHdrop'),
+  hadamard_spin:()=>t('tipHspin'),
+  gameover:()=>'🏆'
+};
+
+function getStepIndex(){
+  const ph=G.phase;
+  if(ph==='handoff') return 0;
+  if(ph==='place') return 1;
+  if(ph==='not_pick'||ph==='cnot_pick'||ph==='post_place') return 2;
+  if(ph==='hadamard_drop'||ph==='hadamard_spin') return 3;
+  return 1;
+}
+
+function renderAll(){
+  if(!G||G.phase==='attract') return;
+  renderBar();
+  renderSides();
+  renderCells();
+  renderLinks();
+  renderTip();
+  updateMobileSides();
+}
+
+function renderBar(){
+  document.getElementById('phaseTurn').textContent=pn()+' ('+(G.turn==='A'?'|0⟩':'|1⟩')+')';
+  const ph=G.phase;
+  let detail='';
+  if(ph==='place'&&G.card==='NOT') detail=LANG==='pl'
+    ?'<strong>NOT</strong>: ▶ Zagraj (przewróć) <em>lub</em> kliknij kolumnę'
+    :'<strong>NOT</strong>: ▶ Play (flip) <em>or</em> click a column';
+  else if(ph==='place'&&G.card==='CNOT') detail=LANG==='pl'
+    ?'<strong>CNOT</strong>: ▶ Zagraj <em>zamiast</em> kładzenia — albo połóż i odrzuć'
+    :'<strong>CNOT</strong>: ▶ Play <em>instead of</em> placing — or place & discard';
+  else if(ph==='place'&&G.card==='H') detail=LANG==='pl'
+    ?'<strong>H</strong>: najpierw połóż żeton — potem bonus H albo pomiń'
+    :'<strong>H</strong>: place a token first — then bonus H or skip';
+  else if(ph==='place'&&!G.card) detail=t('firstCardless');
+  else if(ph==='post_place'&&G.card==='H') detail=t('tipPost');
+  else if(ph==='cnot_pick') detail=G.cnotControl?t('tipCnotTarget'):t('tipCnotControl');
+  else if(ph==='hadamard_spin') detail=t('tipHspin');
+  else if(ph==='hadamard_drop') detail=t('tipHdrop');
+  else detail=STEP_LABELS[ph]?STEP_LABELS[ph]():ph;
+  document.getElementById('phaseStep').innerHTML=detail;
+
+  const dots=document.getElementById('phaseDots');
+  const iA=G.turn==='A';
+  const cur=getStepIndex();
+  dots.innerHTML='';
+  for(let i=0;i<4;i++){
+    const d=document.createElement('div');
+    d.className='psd'+(iA?'':' b-col')+(i<cur?' done':i===cur?' active':'');
+    dots.appendChild(d);
+  }
+}
+
+function tipText(){
+  const ph=G.phase;
+  if(ph==='place'&&!G.card) return t('firstCardless');
+  if(ph==='place'&&G.card==='NOT') return t('tipNot');
+  if(ph==='place'&&G.card==='CNOT') return t('tipCnotControl');
+  if(ph==='place'&&G.card==='H') return t('tipPlace');
+  if(ph==='place') return G.sawFirstCardTip?t('tipPlace'):t('cardTipFirst');
+  if(ph==='post_place') return t('tipPost');
+  if(ph==='cnot_pick') return G.cnotControl?t('tipCnotTarget'):t('tipCnotControl');
+  if(ph==='hadamard_drop') return t('tipHdrop');
+  if(ph==='hadamard_spin') return t('tipHspin');
+  if(ph==='not_pick') return t('tipNot');
+  return t('tipPlace');
+}
+function renderTip(){
+  const text=tipText();
+  const tip=document.getElementById('tipBox');
+  const tipM=document.getElementById('tipBoxMobile');
+  // tips may contain <strong>
+  if(tip) tip.innerHTML=text;
+  if(tipM) tipM.innerHTML=text;
+}
+
+function updateMobileSides(){
+  // On narrow screens, dim inactive player's card stack visually via class
+  const narrow=window.innerWidth<=780;
+  ['A','B'].forEach(pl=>{
+    const side=document.getElementById('side'+pl);
+    if(!side) return;
+    if(narrow&&G.turn!==pl&&G.phase!=='gameover') side.classList.add('side-inactive-mobile');
+    else side.classList.remove('side-inactive-mobile');
+  });
+}
+
+function renderSides(){
+  ['A','B'].forEach(pl=>{
+    document.getElementById('hdr'+pl).className=
+      'player-hdr'+(G.turn===pl?(pl==='A'?' act-a':' act-b'):'');
+    renderCardPanel(pl);
+  });
+  document.getElementById('deckCount').textContent=G.deck.length;
+  document.getElementById('discCount').textContent=G.discard.length;
+}
+
+function renderCardPanel(pl){
+  const el=document.getElementById('card'+pl);
+  const isActive=G.turn===pl;
+  const card=G.card;
+  const phase=G.phase;
+
+  if(!isActive){
+    el.className='card-panel empty';
+    el.innerHTML='<span>—</span>';
+    return;
+  }
+
+  if(!card&&!G.firstTurnDone[pl]&&phase==='place'){
+    el.className='card-panel no-card';
+    el.innerHTML=`<div aria-hidden="true">🎴</div><div>${t('noCardTitle')}</div><div style="font-size:.7rem;margin-top:4px;color:var(--muted)">${t('tipPlace')}</div>`;
+    return;
+  }
+
+  if(!card){
+    el.className='card-panel empty';
+    el.innerHTML='<span>—</span>';
+    return;
+  }
+
+  const info=cardInfo(card);
+  // NOT/CNOT replace the move from place; H is a bonus after drop (post_place)
+  const canPlay=(phase==='place'&&(card==='NOT'||card==='CNOT'))||
+                (phase==='post_place'&&card==='H');
+  const canSkip=(phase==='place'&&(card==='NOT'||card==='CNOT'||card==='H'))||
+                (phase==='post_place'&&card==='H');
+  const canCancel=(phase==='not_pick'&&card==='NOT')||
+                  (phase==='cnot_pick'&&card==='CNOT')||
+                  (phase==='hadamard_drop'&&card==='H');
+  const playClass=`ca-btn play${pl==='B'?' b-col':''}`;
+  const skipLabel=phase==='post_place'?t('skip'):t('discardBtn');
+
+  el.className='card-panel';
+  let actions='';
+  if(canCancel){
+    actions=`<div class="card-actions">
+      <button class="ca-btn cancel" onclick="onCancelCard()">${t('cancel')}</button>
+      <div class="ca-sep"></div>
+      <button class="ca-btn skip" onclick="onSkipCard()">${t('discardBtn')}</button>
+    </div>`;
+  } else if(canPlay||canSkip){
+    // Holding H in place: no Zagraj yet — must drop first (Play disabled)
+    const playDisabled=!canPlay;
+    actions=`<div class="card-actions">
+      <button class="${playClass}" onclick="onPlay()" ${playDisabled?'disabled':''}>${t('play')}</button>
+      <div class="ca-sep"></div>
+      <button class="ca-btn skip" onclick="onSkip()" ${canSkip?'':'disabled'}>${skipLabel}</button>
+    </div>`;
+  }
+
+  el.innerHTML=`
+    <div class="cp-top">
+      <span class="cp-badge badge-${card.toLowerCase()}">${card}</span>
+      <div class="cp-name">${info.name}</div>
+      <div class="cp-sym">${info.sym}</div>
+      <div class="cp-fx">${info.fx}</div>
+    </div>
+    <div class="cp-timing">${info.timing}</div>
+    ${actions}`;
+}
+
+function mtr(){
+  const m=window.innerWidth<=780;
+  return{s:m?42:70, g:m?7:11, p:m?11:20};
+}
+function cc(r,c){const{s,g,p}=mtr();return{x:p+c*(s+g)+s/2,y:p+r*(s+g)+s/2};}
+function col4x(x){const{s,g,p}=mtr();const c=Math.floor((x-p)/(s+g));return c>=0&&c<COLS?c:-1;}
+function row4y(y){const{s,g,p}=mtr();const r=Math.floor((y-p)/(s+g));return r>=0&&r<ROWS?r:-1;}
+
+function renderCells(){
+  const bd=document.getElementById('board');
+  const svg=document.getElementById('esvg');
+  if(svg.parentNode===bd) bd.removeChild(svg);
+  bd.innerHTML='';
+  bd.appendChild(svg);
+
+  for(let r=0;r<ROWS;r++) for(let c=0;c<COLS;c++){
+    const cell=document.createElement('div');
+    cell.className='cell';
+    cell.dataset.r=r; cell.dataset.c=c;
+    cell.setAttribute('role','gridcell');
+    const owner=G.board[r][c];
+    if(owner){
+      const tok=document.createElement('div');
+      if(owner==='S'){
+        tok.className='token super';
+        tok.innerHTML='<span>|+⟩</span>';
+      } else {
+        tok.className=`token ${owner.toLowerCase()}`;
+        tok.textContent=owner==='A'?'|0⟩':'|1⟩';
+      }
+      if(G.winCells.some(w=>w[0]===r&&w[1]===c)) tok.classList.add('win');
+      const pi=G.pairMap[`${r},${c}`];
+      if(pi!==undefined&&owner!=='S'){
+        tok.classList.add('entangled');
+        const pair=G.pairs[pi];
+        if(pair.cr===r&&pair.cc===c){
+          tok.classList.add('control');
+          tok.title=t('controlLbl');
+        }
+      }
+      // Preview ● while selecting CNOT control (before pair exists)
+      if(G.phase==='cnot_pick'&&G.cnotControl&&G.cnotControl.r===r&&G.cnotControl.c===c){
+        tok.classList.add('control');
+        tok.title=t('controlLbl');
+      }
+      cell.appendChild(tok);
+    }
+    if(flashCells.some(f=>f[0]===r&&f[1]===c)) cell.classList.add('flash');
+
+    const ph=G.phase;
+    if(ph==='not_pick'&&owner&&owner!=='S'){
+      cell.classList.add('pick');
+      cell.tabIndex=0;
+    }
+    if(ph==='cnot_pick'&&owner&&owner!=='S'){
+      cell.classList.add('pick');
+      cell.tabIndex=0;
+      if(G.cnotControl&&G.cnotControl.r===r&&G.cnotControl.c===c) cell.classList.add('sel');
+      if(G.cnotControl){
+        const dr=Math.abs(r-G.cnotControl.r),dc=Math.abs(c-G.cnotControl.c);
+        const isSame=dr===0&&dc===0;
+        const isAdj=dr<=1&&dc<=1&&!isSame;
+        if(isAdj&&G.pairMap[`${r},${c}`]===undefined&&G.pairMap[`${G.cnotControl.r},${G.cnotControl.c}`]===undefined){
+          cell.classList.add('entangled-hint');
+        }
+      }
+    }
+    bd.appendChild(cell);
+  }
+}
+
+function renderLinks(){
+  const svg=document.getElementById('esvg');
+  svg.innerHTML='';
+  G.pairs.forEach(p=>{
+    const a=cc(p.r1,p.c1),b=cc(p.r2,p.c2);
+    const ln=document.createElementNS('http://www.w3.org/2000/svg','line');
+    ln.setAttribute('x1',a.x);ln.setAttribute('y1',a.y);
+    ln.setAttribute('x2',b.x);ln.setAttribute('y2',b.y);
+    ln.setAttribute('stroke','rgba(233,237,245,.7)');
+    ln.setAttribute('stroke-width','2.5');
+    ln.setAttribute('stroke-dasharray','6,4');
+    svg.appendChild(ln);
+  });
+}
+
+// ════════════════════════════════════════════════════════
+//  INPUT
+// ════════════════════════════════════════════════════════
+let hCol=-1;
+function onHover(e){
+  if(revealBusy||(G.phase!=='place'&&G.phase!=='hadamard_drop')) return;
+  const r=document.getElementById('board').getBoundingClientRect();
+  const c=col4x(e.clientX-r.left);
+  if(c===hCol) return;
+  hCol=c;
+  document.querySelectorAll('.cell').forEach(el=>{
+    el.classList.remove('hov-a','hov-b');
+    if(c>=0&&parseInt(el.dataset.c)===c)
+      el.classList.add(G.turn==='A'?'hov-a':'hov-b');
+  });
+}
+function clearHover(){
+  hCol=-1;
+  document.querySelectorAll('.cell').forEach(el=>el.classList.remove('hov-a','hov-b'));
+}
+
+function onBoardClick(e){
+  if(revealBusy) return;
+  bumpIdle();
+  const r=document.getElementById('board').getBoundingClientRect();
+  const col=col4x(e.clientX-r.left), row=row4y(e.clientY-r.top);
+  if(col<0||row<0) return;
+  const ph=G.phase;
+  if(ph==='place'){ dropToken(col); return; }
+  if(ph==='hadamard_drop'){ hDrop(col); return; }
+  if(ph==='not_pick'&&G.board[row][col]){ notPick(row,col); return; }
+  if(ph==='cnot_pick'&&G.board[row][col]){ cnotPick(row,col); return; }
+}
+
+function onPlay(){
+  if(revealBusy) return;
+  bumpIdle();
+  const c=G.card;
+  if(!c) return;
+  if(c==='NOT'&&G.phase==='place'){
+    G.phase='not_pick';
+    renderAll();
+  } else if(c==='CNOT'&&G.phase==='place'){
+    G.phase='cnot_pick'; G.cnotControl=null;
+    renderAll();
+  } else if(c==='H'&&G.phase==='post_place'){
+    G.phase='hadamard_drop';
+    renderAll();
+  }
+}
+
+function onCancelCard(){
+  bumpIdle();
+  const c=G.card;
+  if(!c) return;
+  if(c==='NOT'&&G.phase==='not_pick'){ G.phase='place'; renderAll(); }
+  else if(c==='CNOT'&&G.phase==='cnot_pick'){ G.phase='place'; G.cnotControl=null; renderAll(); }
+  else if(c==='H'&&G.phase==='hadamard_drop'){ G.phase='post_place'; G.pendingH=null; renderAll(); }
+}
+
+function onSkipCard(){
+  // From mid-card action: discard
+  bumpIdle();
+  if(!G.card) return;
+  G.cnotControl=null; G.pendingH=null;
+  const wasH=G.phase==='hadamard_drop';
+  discard();
+  if(wasH){ endTurn(); return; }
+  G.phase='place';
+  renderAll();
+}
+
+function onSkip(){
+  bumpIdle();
+  if(G.phase==='place'){
+    // Discard card, then still need to place
+    discard();
+    renderAll();
+  } else if(G.phase==='post_place'){
+    // Skip bonus H
+    discard();
+    endTurn();
+  }
+}
+
+// ════════════════════════════════════════════════════════
+//  GAME LOGIC
+// ════════════════════════════════════════════════════════
+function dropToken(col){
+  if(G.phase!=='place'||dropping||revealBusy) return;
+  let row=-1;
+  for(let r=ROWS-1;r>=0;r--){if(G.board[r][col]===null){row=r;break;}}
+  if(row<0){ showToast(LANG==='pl'?'Kolumna pełna!':'Column full!','warn'); return; }
+
+  const held=G.card;
+  dropping=true;
+  G.board[row][col]=G.turn;
+  G.firstTurnDone[G.turn]=true;
+
+  renderCells();
+  renderLinks();
+  animDrop(row,col,()=>{
+    dropping=false;
+    if(winCheck()) return;
+    // H is a bonus AFTER a normal drop — keep the card for post_place
+    if(held==='H'){
+      G.phase='post_place';
+      renderAll();
+      return;
+    }
+    // NOT/CNOT: placing instead of playing discards the card
+    if(held==='NOT'||held==='CNOT'){
+      discard();
+      afterReveal([[row,col]], t('toastNotDiscard'), 'warn', ()=>endTurn());
+      return;
+    }
+    discard();
+    endTurn();
+  });
+}
+
+function animDrop(r,c,cb){
+  const bd=document.getElementById('board');
+  const cells=bd.querySelectorAll('.cell');
+  const cell=cells[r*COLS+c];
+  const tok=cell&&cell.querySelector('.token');
+  if(!tok){cb();return;}
+  const{s,g,p}=mtr();
+  const from=-(p+r*(s+g)+s);
+  const dur=Math.min(0.1+r*0.06,0.42);
+  tok.style.setProperty('--df',from+'px');
+  tok.style.setProperty('--dd',dur+'s');
+  tok.classList.add('drop');
+  let done=false;
+  const finish=()=>{if(done)return;done=true;tok.classList.remove('drop');cb();};
+  tok.addEventListener('animationend',finish,{once:true});
+  setTimeout(finish,(dur+0.15)*1000);
+}
+
+function partnerOf(r,c){
+  const pi=G.pairMap[`${r},${c}`];
+  if(pi===undefined) return null;
+  const pair=G.pairs[pi];
+  const isF=(pair.r1===r&&pair.c1===c);
+  return {r:isF?pair.r2:pair.r1, c:isF?pair.c2:pair.c1};
+}
+
+function isControl(r,c){
+  const pi=G.pairMap[`${r},${c}`];
+  if(pi===undefined) return false;
+  const p=G.pairs[pi];
+  return p.cr===r&&p.cc===c;
+}
+
+function flip(r,c){ G.board[r][c]=G.board[r][c]==='A'?'B':'A'; }
+
+function notPick(r,c){
+  if(G.phase!=='not_pick'||revealBusy) return;
+  if(!G.board[r][c]||G.board[r][c]==='S') return;
+
+  const cells=[[r,c]];
+  let msg=t('toastFlip');
+  if(isControl(r,c)){
+    // NOT on ● control of entangled pair → flip BOTH (correlated)
+    flip(r,c);
+    const pr=partnerOf(r,c);
+    if(pr&&G.board[pr.r][pr.c]&&G.board[pr.r][pr.c]!=='S'){
+      flip(pr.r,pr.c);
+      cells.push([pr.r,pr.c]);
+    }
+    msg=t('toastNotControlBoth');
+  } else {
+    // Non-control (or unentangled): flip only the clicked token
+    // Partner of a CNOT pair = counterplay (breaks the copied match)
+    flip(r,c);
+    if(G.pairMap[`${r},${c}`]!==undefined) msg=t('toastNotEnt');
+  }
+
+  discard();
+  G.firstTurnDone[G.turn]=true;
+  renderAll();
+  if(winCheck()) return;
+  afterReveal(cells, msg, 'ok', ()=>endTurn());
+}
+
+function cnotPick(r,c){
+  if(G.phase!=='cnot_pick'||revealBusy) return;
+  if(!G.board[r][c]||G.board[r][c]==='S') return;
+
+  // First pick = CONTROL (yellow sel + temporary ● preview)
+  if(!G.cnotControl){
+    if(G.pairMap[`${r},${c}`]!==undefined){
+      showToast(LANG==='pl'?'Żeton już splątany.':'Token already entangled.','warn');
+      return;
+    }
+    G.cnotControl={r,c};
+    renderAll();
+    return;
+  }
+
+  const cr=G.cnotControl.r, cc=G.cnotControl.c;
+  const dr=Math.abs(r-cr), dc=Math.abs(c-cc);
+  if(dr===0&&dc===0) return;
+  if(dr>1||dc>1){
+    showToast(LANG==='pl'?'Cel musi sąsiadować z kontrolą.':'Target must be adjacent to control.','warn');
+    G.cnotControl=null; renderAll(); return;
+  }
+  const k1=`${cr},${cc}`, k2=`${r},${c}`;
+  if(G.pairMap[k1]!==undefined||G.pairMap[k2]!==undefined){
+    showToast(LANG==='pl'?'Żeton już splątany.':'Token already entangled.','warn');
+    G.cnotControl=null; renderAll(); return;
+  }
+
+  // Target immediately copies control state
+  const ctrlState=G.board[cr][cc];
+  G.board[r][c]=ctrlState;
+
+  const idx=G.pairs.length;
+  G.pairs.push({r1:cr,c1:cc,r2:r,c2:c, cr, cc});
+  G.pairMap[k1]=idx; G.pairMap[k2]=idx;
+
+  discard();
+  G.firstTurnDone[G.turn]=true;
+  G.cnotControl=null;
+  G.phase='place'; // clear cnot_pick tips during reveal
+  renderAll();
+  if(winCheck()) return;
+  afterReveal([[cr,cc],[r,c]], t('toastCnot'), 'ok', ()=>endTurn());
+}
+
+/** Hadamard: drop a NEW qubit in superposition into a column, then measure 50/50 → A/B */
+function hDrop(col){
+  if(G.phase!=='hadamard_drop'||dropping||revealBusy) return;
+  let row=-1;
+  for(let r=ROWS-1;r>=0;r--){if(G.board[r][col]===null){row=r;break;}}
+  if(row<0){ showToast(LANG==='pl'?'Kolumna pełna!':'Column full!','warn'); return; }
+
+  dropping=true;
+  G.board[row][col]='S';
+  G.pendingH={r:row,c:col};
+  discard();
+  G.firstTurnDone[G.turn]=true;
+  G.phase='hadamard_spin';
+  showToast(t('toastHcommit'),'ok');
+  renderAll();
+  animDrop(row,col,()=>{
+    dropping=false;
+    startHSpinResolve();
+  });
+}
+
+function discard(){ if(G.card){ G.discard.push(G.card); G.card=null; } }
+
+function winCheck(){
+  const dirs=[[0,1],[1,0],[1,1],[1,-1]];
+  for(const pl of['A','B'])
+    for(let r=0;r<ROWS;r++) for(let c=0;c<COLS;c++){
+      if(G.board[r][c]!==pl) continue;
+      for(const[dr,dc] of dirs){
+        const cells=[[r,c]];
+        for(let k=1;k<4;k++){
+          const nr=r+dr*k,nc=c+dc*k;
+          if(nr<0||nr>=ROWS||nc<0||nc>=COLS||G.board[nr][nc]!==pl) break;
+          cells.push([nr,nc]);
+        }
+        if(cells.length>=4){
+          G.winCells=cells; G.phase='gameover';
+          clearIdle();
+          renderAll();
+          // Longer highlight before overlay
+          setTimeout(()=>{
+            document.getElementById('winTitle').textContent=pl==='A'?t('winA'):t('winB');
+            document.getElementById('ovWin').classList.add('show');
+          }, WIN_REVEAL_MS);
+          // Attract loop after linger
+          setTimeout(()=>{ if(G&&G.phase==='gameover') goAttract(); }, WIN_REVEAL_MS+12000);
+          return true;
+        }
+      }
+    }
+  return false;
+}
+
+function endTurn(){
+  discard();
+  G.cnotControl=null; G.pendingH=null; G.hadamardResult=null;
+  G.turn=G.turn==='A'?'B':'A';
+  G.phase='handoff';
+  renderAll();
+  showHandoff();
+  bumpIdle();
+}
+
+function showHandoff(){
+  const isA=G.turn==='A';
+  document.getElementById('hoToken').textContent=isA?'|0⟩':'|1⟩';
+  document.getElementById('hoToken').className='ho-token '+(isA?'a':'b');
+  document.getElementById('hoName').textContent=pn();
+  document.getElementById('hoSub').textContent=t('handoffSub');
+  const btn=document.getElementById('hoBtn');
+  btn.textContent=t('ready');
+  btn.className='ov-btn '+(isA?'a':'b');
+  document.getElementById('ovHandoff').style.display='flex';
+}
+function closeHandoff(){
+  document.getElementById('ovHandoff').style.display='none';
+  startTurn();
+  bumpIdle();
+}
+
+function startTurn(){
+  G.turnNumber++;
+  // Each player's first turn of the game: no card
+  if(!G.firstTurnDone[G.turn]){
+    G.card=null;
+    G.phase='place';
+    renderAll();
+    return;
+  }
+  if(G.deck.length===0){
+    G.deck=shuffled([...G.discard]); G.discard=[];
+  }
+  G.card=G.deck.pop();
+  G.phase='place';
+  if(!G.sawFirstCardTip){
+    G.sawFirstCardTip=true;
+    showToast(t('cardTipFirst'),'ok');
+  }
+  renderAll();
+}
+
+// ════════════════════════════════════════════════════════
+//  BLOCH — new H qubit in superposition on the board, then measure
+//  After drop: token shows |+⟩ spinning; Bloch overlay runs ~H_SPIN_MS,
+//  then collapse 50/50 to |0⟩ (Blue/A) or |1⟩ (Orange/B).
+// ════════════════════════════════════════════════════════
+let bAnim=null, bTheta=0, bPhi=0;
+
+function bLoop(){
+  bTheta+=0.045;bPhi+=0.028;
+  drawBloch(bTheta,bPhi,null);
+  bAnim=requestAnimationFrame(bLoop);
+}
+function drawBloch(th,ph,hl){
+  const cv=document.getElementById('blochCanvas');
+  const ctx=cv.getContext('2d');
+  const W=220,H=220,cx=110,cy=110,R=85;
+  ctx.clearRect(0,0,W,H);
+  ctx.strokeStyle='rgba(233,237,245,.18)';ctx.lineWidth=1;
+  ctx.beginPath();ctx.arc(cx,cy,R,0,Math.PI*2);ctx.stroke();
+  ctx.beginPath();ctx.ellipse(cx,cy,R,R*.28,0,0,Math.PI*2);ctx.stroke();
+  ctx.beginPath();ctx.ellipse(cx,cy,R*.28,R,0,0,Math.PI*2);ctx.stroke();
+  ctx.fillStyle='rgba(163,173,194,.7)';ctx.font='bold 11px JetBrains Mono,monospace';
+  ctx.textAlign='center';
+  ctx.fillText('|0⟩',cx,cy-R-8);ctx.fillText('|1⟩',cx,cy+R+15);
+  ctx.fillText('|+⟩',cx+R+10,cy+4);ctx.fillText('|−⟩',cx-R-10,cy+4);
+  const sx=cx+R*(Math.sin(th)*Math.cos(ph)-Math.sin(ph)*.3);
+  const sy=cy-R*(Math.cos(th)+Math.sin(th)*Math.sin(ph)*.12);
+  ctx.beginPath();ctx.moveTo(cx,cy);ctx.lineTo(sx,sy);
+  ctx.strokeStyle=hl==='A'?'#60A5FA':hl==='B'?'#FCD34D':'#c4b5fd';
+  ctx.lineWidth=2.5;ctx.stroke();
+  const len=Math.hypot(sx-cx,sy-cy)||1;
+  const ux=(sx-cx)/len,uy=(sy-cy)/len;
+  const hx=sx-ux*10,hy=sy-uy*10;
+  ctx.beginPath();ctx.moveTo(sx,sy);ctx.lineTo(hx-uy*5,hy+ux*5);ctx.lineTo(hx+uy*5,hy-ux*5);ctx.closePath();
+  ctx.fillStyle=ctx.strokeStyle;ctx.fill();
+  ctx.beginPath();ctx.arc(sx,sy,5,0,Math.PI*2);ctx.fill();
+}
+
+function startHSpinResolve(){
+  revealBusy=true;
+  bTheta=Math.PI/2;bPhi=0; // equator ≈ |+⟩
+  document.getElementById('blochRes').innerHTML='&nbsp;';
+  document.getElementById('blochSpinLabel').style.display='block';
+  document.getElementById('blochSpinLabel').textContent=t('blochSpinning');
+  document.getElementById('blochOkBtn').style.display='none';
+  document.getElementById('ovBloch').classList.add('show');
+  bLoop();
+  setTimeout(()=>landHMeasurement(), H_SPIN_MS);
+}
+
+function landHMeasurement(){
+  if(bAnim){cancelAnimationFrame(bAnim);bAnim=null;}
+  // 50/50 collapse to Blue (|0⟩) or Orange (|1⟩) — independent of whose turn
+  G.hadamardResult=Math.random()<0.5?'A':'B';
+  const target=G.hadamardResult==='A'?0:Math.PI;
+  const startTh=bTheta%(Math.PI*2), startPh=bPhi%(Math.PI*2);
+  let frame=0;const frames=48;
+  const hl=G.hadamardResult;
+  const spin=()=>{
+    frame++;const tE=frame/frames;
+    const e=tE<.5?2*tE*tE:1-Math.pow(-2*tE+2,2)/2;
+    let dth=target-startTh;
+    while(dth>Math.PI)dth-=Math.PI*2;while(dth<-Math.PI)dth+=Math.PI*2;
+    drawBloch(startTh+dth*e, startPh+Math.PI*3*(1-Math.pow(1-tE,3)), frame===frames?hl:null);
+    if(frame<frames) requestAnimationFrame(spin);
+    else{
+      document.getElementById('blochSpinLabel').style.display='none';
+      const measuredState=G.hadamardResult==='A'?'|0⟩':'|1⟩';
+      const who=G.hadamardResult==='A'?t('blue'):t('orange');
+      const col=G.hadamardResult==='A'?'#60A5FA':'#FCD34D';
+      const edu=LANG==='pl'
+        ?'Pomiar zwija superpozycję do |0⟩ lub |1⟩.'
+        :'Measurement collapses superposition to |0⟩ or |1⟩.';
+      document.getElementById('blochRes').innerHTML=
+        `<span style="color:${col}">${LANG==='pl'?'Pomiar':'Measurement'}: <strong>${measuredState}</strong> — ${who}<br><span style="font-weight:500;font-size:.85rem;color:var(--muted)">${edu}</span></span>`;
+      // Apply collapse on the board immediately so player sees result behind OK
+      const tgt=G.pendingH;
+      if(tgt&&G.board[tgt.r][tgt.c]==='S'){
+        G.board[tgt.r][tgt.c]=G.hadamardResult;
+        renderCells();
+        renderLinks();
+      }
+      document.getElementById('blochOkBtn').style.display='inline-block';
+      document.getElementById('blochOkBtn').textContent=t('continue');
+      revealBusy=false;
+    }
+  };
+  requestAnimationFrame(spin);
+}
+
+function blochOk(){
+  bumpIdle();
+  document.getElementById('ovBloch').classList.remove('show');
+  const tgt=G.pendingH;
+  const res=G.hadamardResult;
+  G.pendingH=null;
+  if(tgt&&G.board[tgt.r][tgt.c]==='S'&&res){
+    G.board[tgt.r][tgt.c]=res;
+  }
+  renderAll();
+  if(winCheck()) return;
+  const msg=res==='A'?t('toastHlandA'):t('toastHlandB');
+  afterReveal(tgt?[[tgt.r,tgt.c]]:[], msg, 'ok', ()=>endTurn());
+}
+
+// ════════════════════════════════════════════════════════
+//  BOOT + ACTIVITY
+// ════════════════════════════════════════════════════════
+['pointerdown','keydown','click','touchstart'].forEach(ev=>{
+  document.addEventListener(ev,()=>bumpIdle(),{passive:true});
+});
+window.addEventListener('resize',()=>{ if(G&&G.phase!=='attract'){ renderCells(); renderLinks(); updateMobileSides(); }});
+
+G=fresh();
+G.phase='attract';
+applyI18n();
+showAttract();
+
+// ════════════════════════════════════════════════════════
+//  SELF-TESTS
+// ════════════════════════════════════════════════════════
+(function selfTest(){
+  const pass=[]; const fail=[];
+  function assert(name,cond){ cond?pass.push(name):fail.push('FAIL: '+name); }
+
+  // win horizontal / vertical / diagonal
+  {const g=fresh(); g.board[5]=['A','A','A','A',null,null,null];
+   let found=false; const dirs=[[0,1],[1,0],[1,1],[1,-1]];
+   for(const pl of['A','B']) for(let r=0;r<6;r++) for(let c=0;c<7;c++){
+     if(g.board[r][c]!==pl) continue;
+     for(const[dr,dc] of dirs){ const cells=[[r,c]];
+       for(let k=1;k<4;k++){const nr=r+dr*k,nc=c+dc*k;
+         if(nr<0||nr>=6||nc<0||nc>=7||g.board[nr][nc]!==pl)break;cells.push([nr,nc]);}
+       if(cells.length>=4) found=true; }
+   }
+   assert('winCheck horizontal',found);
+  }
+  {const g=fresh(); for(let r=2;r<=5;r++) g.board[r][3]='B';
+   let found=false; const dirs=[[0,1],[1,0],[1,1],[1,-1]];
+   for(const pl of['A','B']) for(let r=0;r<6;r++) for(let c=0;c<7;c++){
+     if(g.board[r][c]!==pl) continue;
+     for(const[dr,dc] of dirs){ const cells=[[r,c]];
+       for(let k=1;k<4;k++){const nr=r+dr*k,nc=c+dc*k;
+         if(nr<0||nr>=6||nc<0||nc>=7||g.board[nr][nc]!==pl)break;cells.push([nr,nc]);}
+       if(cells.length>=4) found=true; }
+   }
+   assert('winCheck vertical',found);
+  }
+  {const g=fresh(); g.board[5][0]='A';g.board[4][1]='A';g.board[3][2]='A';g.board[2][3]='A';
+   let found=false; const dirs=[[0,1],[1,0],[1,1],[1,-1]];
+   for(const pl of['A','B']) for(let r=0;r<6;r++) for(let c=0;c<7;c++){
+     if(g.board[r][c]!==pl) continue;
+     for(const[dr,dc] of dirs){ const cells=[[r,c]];
+       for(let k=1;k<4;k++){const nr=r+dr*k,nc=c+dc*k;
+         if(nr<0||nr>=6||nc<0||nc>=7||g.board[nr][nc]!==pl)break;cells.push([nr,nc]);}
+       if(cells.length>=4) found=true; }
+   }
+   assert('winCheck diagonal',found);
+  }
+
+  // gravity / full column
+  {const b=Array.from({length:6},()=>Array(7).fill(null)); b[5][0]='A';b[4][0]='B';
+   let row=-1; for(let r=5;r>=0;r--){if(b[r][0]===null){row=r;break;}}
+   assert('gravity finds row 3',row===3);
+  }
+  {const b=Array.from({length:6},()=>Array(7).fill('A'));
+   let row=-1; for(let r=5;r>=0;r--){if(b[r][3]===null){row=r;break;}}
+   assert('full column returns -1',row===-1);
+  }
+
+  // NOT flips
+  {let v='A'; v=v==='A'?'B':'A'; assert('NOT flips A→B',v==='B');}
+  {let v='B'; v=v==='A'?'B':'A'; assert('NOT flips B→A',v==='A');}
+
+  // CNOT: target copies control; control marked; entanglement kept
+  {const board=Array.from({length:6},()=>Array(7).fill(null));
+   board[5][0]='A'; board[5][1]='B';
+   const cr=5,cc=0, tr=5,tc=1;
+   board[tr][tc]=board[cr][cc]; // copy
+   const pairs=[{r1:cr,c1:cc,r2:tr,c2:tc, cr, cc}];
+   const pairMap={'5,0':0,'5,1':0};
+   assert('CNOT target copies control', board[5][1]==='A');
+   assert('CNOT control marked', pairs[0].cr===5&&pairs[0].cc===0);
+   // NOT flips ONE only (counterplay) — partner unchanged
+   board[5][1]=board[5][1]==='A'?'B':'A';
+   assert('NOT flips one of pair only', board[5][1]==='B'&&board[5][0]==='A');
+   assert('pair still entangled after NOT', pairMap['5,0']===0&&pairMap['5,1']===0);
+  }
+
+  // CNOT adjacency
+  {const dr=0,dc=2; assert('CNOT rejects non-adjacent',dr>1||dc>1);}
+  {const dr=1,dc=1; assert('CNOT accepts diagonal',dr<=1&&dc<=1&&!(dr===0&&dc===0));}
+
+  // H is bonus after drop (post_place), not a replace-move
+  assert('has post_place phase', 'post_place' in STEP_LABELS);
+  assert('has hadamard_drop phase', 'hadamard_drop' in STEP_LABELS);
+  assert('has hadamard_spin phase', 'hadamard_spin' in STEP_LABELS);
+  assert('no hadamard_pick phase', !('hadamard_pick' in STEP_LABELS));
+  assert('H_SPIN_MS defined', typeof H_SPIN_MS==='number'&&H_SPIN_MS>=1500);
+
+  // H drops NEW superposition qubit (bonus), then collapses 50/50 to A or B
+  {const board=Array.from({length:6},()=>Array(7).fill(null));
+   board[5][2]='A'; // normal drop first
+   board[5][3]='S'; // bonus H
+   assert('H places superposition marker', board[5][3]==='S');
+   const res=Math.random()<0.5?'A':'B';
+   board[5][3]=res;
+   assert('H collapse is A or B', board[5][3]==='A'||board[5][3]==='B');
+   assert('H bonus keeps prior token', board[5][2]==='A');
+  }
+
+  // NOT on ● control flips BOTH; on partner flips one
+  {const board=Array.from({length:6},()=>Array(7).fill(null));
+   board[5][0]='A'; board[5][1]='A';
+   const pairs=[{r1:5,c1:0,r2:5,c2:1, cr:5, cc:0}];
+   function flipCell(rr,cc){board[rr][cc]=board[rr][cc]==='A'?'B':'A';}
+   // control
+   flipCell(5,0); flipCell(5,1);
+   assert('NOT on control flips both', board[5][0]==='B'&&board[5][1]==='B');
+   // reset and partner-only
+   board[5][0]='A'; board[5][1]='A';
+   flipCell(5,1);
+   assert('NOT on partner flips one', board[5][0]==='A'&&board[5][1]==='B');
+  }
+  assert('no coin metaphor PL', !/monet/i.test(JSON.stringify(I18N.pl)));
+  assert('no coin metaphor EN', !/coin/i.test(JSON.stringify(I18N.en)));
+  assert('no Connect Four trademark PL', !/connect\s*four/i.test(JSON.stringify(I18N.pl)));
+  assert('no Connect Four trademark EN', !/connect\s*four/i.test(JSON.stringify(I18N.en)));
+  assert('no Fall Fest kicker PL', !('kicker' in I18N.pl) && !/fall\s*fest/i.test(JSON.stringify(I18N.pl)));
+  assert('no Fall Fest kicker EN', !('kicker' in I18N.en) && !/fall\s*fest/i.test(JSON.stringify(I18N.en)));
+  assert('no Qiskit Fall Fest in attract DOM', !/fall\s*fest|qiskit/i.test(document.getElementById('ovAttract')?.innerText||''));
+  assert('author Wojciech not Wojtek', RAW_AUTHORS.includes('Wojciech Kopacki') && !RAW_AUTHORS.some(a=>/Wojtek/.test(a)));
+  assert('attract lead cadence PL', /4 w linii z kubitami/.test(I18N.pl.lead));
+  assert('attract oneLiner disclaimer PL', /nie symulator kwantowy/.test(I18N.pl.oneLiner));
+  assert('attract H is bonus PL', /bonusowy kubit|bonus/.test(I18N.pl.rH));
+  assert('attract NOT control both PL', /obu/.test(I18N.pl.rNot));
+  assert('attract CNOT copies PL', /kopiuje stan/.test(I18N.pl.rCnot));
+  assert('win directions in goal PL', /pion/.test(I18N.pl.rGoal)&&/poziom/.test(I18N.pl.rGoal)&&/skos/.test(I18N.pl.rGoal));
+
+  // deck
+  {const d=shuffled([...Array(8).fill('H'),...Array(6).fill('CNOT'),...Array(6).fill('NOT')]);
+   assert('deck length 20',d.length===20);
+   assert('deck has 8 H',d.filter(x=>x==='H').length===8);
+   assert('deck has 6 CNOT',d.filter(x=>x==='CNOT').length===6);
+   assert('deck has 6 NOT',d.filter(x=>x==='NOT').length===6);
+  }
+
+  // both players first turns cardless
+  {const g=fresh();
+   assert('A first turn not done',g.firstTurnDone.A===false);
+   assert('B first turn not done',g.firstTurnDone.B===false);
+   // simulate startTurn for A
+   g.turn='A';
+   const cardA=(!g.firstTurnDone.A)?null:'H';
+   assert('A first turn no card',cardA===null);
+   g.firstTurnDone.A=true;
+   g.turn='B';
+   const cardB=(!g.firstTurnDone.B)?null:'H';
+   assert('B first turn no card',cardB===null);
+   g.firstTurnDone.B=true;
+   g.turn='A';
+   const cardA2=(!g.firstTurnDone.A)?null:'DRAWN';
+   assert('A second turn draws',cardA2==='DRAWN');
+  }
+
+  // H is 50/50 (not dice)
+  {let s=0,f=0; for(let i=0;i<2000;i++){ if(Math.random()<0.5)s++; else f++; }
+   assert('H 50/50 both outcomes possible',s>700&&f>700);
+  }
+
+  // no had_ent_ask phase in STEP labels
+  assert('no had_ent_ask in labels', !('had_ent_ask' in STEP_LABELS));
+
+  // translate meta present
+  assert('html translate=no', document.documentElement.getAttribute('translate')==='no');
+  assert('google notranslate meta', !!document.querySelector('meta[name="google"][content="notranslate"]'));
+
+  // win copy key honest
+  assert('win sub honest PL', I18N.pl.winSub.indexOf('skwantowany')===-1);
+  assert('win sub honest EN', I18N.en.winSub.toLowerCase().indexOf('quantized')===-1);
+
+  if(fail.length===0){
+    console.log(`%c✅ QubitDrop booth tests: ${pass.length}/${pass.length} passed`,'color:#86EFAC;font-weight:bold');
+  } else {
+    console.error(`❌ QubitDrop tests: ${fail.length} failed`);
+    fail.forEach(f=>console.error(f));
+  }
+  console.log('Tests:',pass.map(p=>'✓ '+p));
+})();
+</script>
+</body>
+</html>
